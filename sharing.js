@@ -3,6 +3,9 @@
   const query = new URLSearchParams(location.search);
   let qrTimer;
   let sharedData = null;
+  const style = document.createElement("style");
+  style.textContent = `#counselorSelect{appearance:none;border:1px solid color-mix(in srgb,var(--green) 24%,white);border-radius:10px;background:var(--mint);color:var(--green);font:inherit;font-weight:650;padding:10px 38px 10px 12px;min-height:42px;width:100%;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,var(--green) 50%),linear-gradient(135deg,var(--green) 50%,transparent 50%);background-position:calc(100% - 17px) 17px,calc(100% - 12px) 17px;background-size:5px 5px;background-repeat:no-repeat}#counselorSelect:focus{outline:2px solid color-mix(in srgb,var(--green) 32%,white);outline-offset:2px}`;
+  document.head.appendChild(style);
 
   function addCards() {
     if (!document.querySelector("#shareCard")) {
@@ -77,7 +80,7 @@
     if (window.QRCode) return Promise.resolve();
     return new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = "https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js";
+      script.src = "/vendor/qrcode.min.js";
       script.referrerPolicy = "no-referrer";
       script.onload = resolve;
       script.onerror = () => reject(new Error("QR 元件載入失敗，請檢查網路後重試"));

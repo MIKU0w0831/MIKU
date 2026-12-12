@@ -58,6 +58,20 @@ NFC NDEF Text 記錄格式：`SLEEP-ESP32:<device-id>`。
 
 事件封包小端序：byte 0 version (=1), byte 1 type (1=snore, 2=cough, 3=wheeze-like), byte 2 confidence percent (0–100), bytes 3–4 duration in 10 ms units, bytes 5–8 Unix timestamp seconds。NFC 用來選裝置，BLE 傳送摘要。
 
+## DFRobot C1001 60GHz 毫米波雷達
+
+C1001 以 UART 接 ESP32；ESP32 韌體需使用 DFRobot_HumanDetection 函式庫讀取睡眠摘要，並在同一 BLE service 新增 Notify characteristic `6b8d0004-8453-4f4b-a6b7-9eaf28a1d4a1`。app 預期該 characteristic 傳 UTF-8 JSON，例如：
+
+```json
+{"sleepState":"Light sleep","averageRespiration":16,"movementState":"Still","movementRange":12,"sleepQualityScore":78,"timeOutOfBed":8,"exitCount":1,"turnOverCount":4,"happenedAt":"2026-12-12T15:00:00Z"}
+```
+
+每筆 JSON Notify 會作為一筆摘要寫入 `radar_sleep_summaries`。請在 Supabase SQL Editor 執行 `supabase/add-radar-summaries.sql`，以新增個人資料隔離的資料表和 RLS 政策。app 不保存心率，也不接收雷達原始訊號。C1001 文件列出的量測功能是感測器輸出，不代表醫療診斷。
+
+## 個人桌布與音樂
+
+外觀設定可從手機選擇圖片作桌布，也可從手機選擇音樂檔播放。圖片和音樂只存在該瀏覽器的 IndexedDB，不會上傳 Supabase；清除瀏覽器網站資料會一併移除。
+
 ## Android 使用限制
 
 請用支援 Web NFC 和 Web Bluetooth 的 Android Chrome 開啟 HTTPS 網址，並在按鈕操作後允許權限。不同 Android／Chrome 版本對 NFC 和 BLE 的支援可能不同。若要做完整原生 Android app，仍需另外建立原生專案並安裝測試。
