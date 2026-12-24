@@ -3,7 +3,7 @@
   const card = document.createElement("section");
   card.className = "card";
   card.id = "radarCard";
-  card.innerHTML = `<div class="head"><div><h2>毫米波雷達睡眠摘要</h2><div class="sub">DFRobot C1001 · 不儲存心率或原始雷達訊號</div></div></div><div id="radarDeviceStatus" class="notice">ESP32 狀態：尚未連線</div><div id="radarTrend" class="radar-trend"></div><div id="radarList" class="empty">尚無雷達摘要</div><div id="radarStatus" class="status">連接 ESP32 BLE 後接收睡眠摘要</div>`;
+  card.innerHTML = `<div class="head"><div><h2>毫米波雷達睡眠摘要</h2><div class="sub">DFRobot C1001 · 不儲存心率或原始雷達訊號</div></div></div><div id="radarDeviceStatus" class="notice">ESP32 狀態：尚未連線</div><div id="radarTrend" class="radar-trend"></div><div id="radarList" class="empty">尚無雷達摘要</div><div id="radarStatus" class="status">連接裝置後接收睡眠摘要</div>`;
   const trendStyle = document.createElement("style");
   trendStyle.textContent = `#radarTrend{margin:10px 0 14px}.trend-title{font-size:12px;font-weight:700;margin:0 0 8px}.trend-grid{display:grid;grid-template-columns:repeat(7,minmax(28px,1fr));gap:6px;align-items:end}.trend-col{text-align:center;font-size:10px;color:var(--muted)}.trend-bar-wrap{height:64px;display:flex;align-items:end;justify-content:center}.trend-bar{width:70%;max-width:25px;min-height:2px;border-radius:5px 5px 2px 2px;background:var(--green);opacity:.82}.trend-resp{font-size:9px;margin-top:3px}.trend-legend{font-size:10px;color:var(--muted);margin-top:5px}`;
   document.head.appendChild(trendStyle);
@@ -60,7 +60,7 @@
   window.addEventListener("sleep-session-ready", load);
   if (session?.access_token) load();
   window.addEventListener("sleep-ble-ready", async (event) => {
-    document.querySelector("#radarDeviceStatus").textContent = "ESP32 狀態：BLE 已連線，等待雷達摘要";
+    document.querySelector("#radarDeviceStatus").textContent = "ESP32 狀態：已連線，等待雷達摘要";
     try {
       const characteristic = await event.detail.service.getCharacteristic(RADARCHAR);
       await characteristic.startNotifications();
@@ -69,7 +69,7 @@
         catch (error) { document.querySelector("#radarStatus").textContent = `雷達資料格式錯誤：${error.message}`; }
       });
       document.querySelector("#radarStatus").textContent = "已連線雷達摘要通道，等待 ESP32 通知。";
-    } catch { document.querySelector("#radarDeviceStatus").textContent = "ESP32 狀態：已連線 · 尚未收到雷達摘要"; document.querySelector("#radarStatus").textContent = "ESP32 尚未提供雷達摘要 BLE 特徵值；請更新韌體。"; }
+    } catch { document.querySelector("#radarDeviceStatus").textContent = "ESP32 狀態：已連線 · 尚未收到雷達摘要"; document.querySelector("#radarStatus").textContent = "ESP32 尚未提供雷達摘要資料通道；請更新韌體。"; }
   });
   window.addEventListener("sleep-device-packet", (event) => {
     document.querySelector("#radarDeviceStatus").textContent = `ESP32 狀態：已連線 · 最後收到聲音事件 ${new Date(event.detail.receivedAt).toLocaleTimeString()}`;

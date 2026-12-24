@@ -6,21 +6,22 @@
     peach: { name: "暖橘粉", primary: "#b65f58", bg: "#fbf6f3", paper: "#ffffff", line: "#eee4de" },
   };
   const wallpapers = {
-    plain: { name: "簡約純色", color: "#f5f8f6", image: "none" },
-    sky: { name: "晴空雲朵", color: "#f4f8fd", image: "radial-gradient(ellipse at 95% 2%,rgba(147,197,253,.30),transparent 45%),linear-gradient(150deg,#f5f9ff,#f5f8f6)" },
-    sunrise: { name: "日出柔光", color: "#fbf6f4", image: "radial-gradient(ellipse at 90% 0%,rgba(251,191,165,.32),transparent 43%),radial-gradient(ellipse at 8% 88%,rgba(253,230,138,.20),transparent 45%),linear-gradient(150deg,#fff8f2,#f7f8f6)" },
-    garden: { name: "森林微光", color: "#f3f8f3", image: "radial-gradient(ellipse at 0% 0%,rgba(134,190,151,.24),transparent 42%),radial-gradient(ellipse at 100% 90%,rgba(189,220,187,.22),transparent 44%),linear-gradient(150deg,#f5faf5,#f4f8f6)" },
-    night: { name: "星夜藍", color: "#f2f5fb", image: "radial-gradient(circle at 12% 16%,rgba(114,131,190,.18) 1px,transparent 2px),radial-gradient(circle at 78% 23%,rgba(114,131,190,.14) 1px,transparent 2px),radial-gradient(circle at 60% 83%,rgba(114,131,190,.15) 1px,transparent 2px),linear-gradient(145deg,#f4f5fc,#f2f7fa)" },
+    plain: { name: "簡約純色", color: "#f5f8f6", primary: "#28765d", image: "none" },
+    sky: { name: "晴空雲朵", color: "#f4f8fd", primary: "#3479a8", image: "radial-gradient(ellipse at 95% 2%,rgba(147,197,253,.30),transparent 45%),linear-gradient(150deg,#f5f9ff,#f5f8f6)" },
+    sunrise: { name: "日出柔光", color: "#fbf6f4", primary: "#a85443", image: "radial-gradient(ellipse at 90% 0%,rgba(251,191,165,.32),transparent 43%),radial-gradient(ellipse at 8% 88%,rgba(253,230,138,.20),transparent 45%),linear-gradient(150deg,#fff8f2,#f7f8f6)" },
+    garden: { name: "森林微光", color: "#f3f8f3", primary: "#39734b", image: "radial-gradient(ellipse at 0% 0%,rgba(134,190,151,.24),transparent 42%),radial-gradient(ellipse at 100% 90%,rgba(189,220,187,.22),transparent 44%),linear-gradient(150deg,#f5faf5,#f4f8f6)" },
+    night: { name: "星夜藍", color: "#f2f5fb", primary: "#53649a", image: "radial-gradient(circle at 12% 16%,rgba(114,131,190,.18) 1px,transparent 2px),radial-gradient(circle at 78% 23%,rgba(114,131,190,.14) 1px,transparent 2px),radial-gradient(circle at 60% 83%,rgba(114,131,190,.15) 1px,transparent 2px),linear-gradient(145deg,#f4f5fc,#f2f7fa)" },
   };
   const defaults = { palette: "sage", custom: "#28765d", wallpaper: "plain", wallpaperFade: 28 };
   const root = document.documentElement;
   const key = () => `sleep-journal.theme.${session?.user?.id || "guest"}`;
   let wallpaperUrl = "";
+  let wallpaperAccent = "";
 
   function apply(theme) {
     const palette = palettes[theme.palette] || palettes.sage;
-    const primary = theme.palette === "custom" && /^#[0-9a-f]{6}$/i.test(theme.custom || "") ? theme.custom : palette.primary;
     const wallpaper = wallpapers[theme.wallpaper] || wallpapers.plain;
+    const primary = theme.palette === "custom" && /^#[0-9a-f]{6}$/i.test(theme.custom || "") ? theme.custom : theme.wallpaper === "custom-upload" && wallpaperAccent ? wallpaperAccent : (wallpaper.primary || palette.primary);
     root.style.setProperty("--green", primary);
     root.style.setProperty("--mint", `color-mix(in srgb, ${primary} 12%, white)`);
     root.style.setProperty("--line", `color-mix(in srgb, ${primary} 10%, ${palette.line})`);
@@ -80,13 +81,21 @@
     try {
       const db = await wallpaperDb;
       const wallpaperRecord = await new Promise((resolve, reject) => { const tx = db.transaction("images"); const req = tx.objectStore("images").get(wallpaperKey()); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
-      if (wallpaperRecord?.blob) { if (wallpaperUrl) URL.revokeObjectURL(wallpaperUrl); wallpaperUrl = URL.createObjectURL(wallpaperRecord.blob); apply(readTheme()); }
+      if (wallpaperRecord?.blob) { if (wallpaperUrl) URL.revokeObjectURL(wallpaperUrl); wallpaperUrl = URL.createObjectURL(wallpaperRecord.blob); wallpaperAccent = wallpaperRecord.accent || ""; apply(readTheme()); }
     } catch { /* local media storage may be unavailable in private browsing */ }
+  }
+  async function getWallpaperAccent(file) {
+    return new Promise((resolve) => {
+      const image = new Image(); const url = URL.createObjectURL(file);
+      image.onload = () => { try { const canvas = document.createElement("canvas"); canvas.width = canvas.height = 1; const ctx = canvas.getContext("2d", { willReadFrequently: true }); ctx.drawImage(image, 0, 0, 1, 1); const [r,g,b] = ctx.getImageData(0,0,1,1).data; const shade = (v) => Math.round(v * .62).toString(16).padStart(2,"0"); resolve(`#${shade(r)}${shade(g)}${shade(b)}`); } catch { resolve("#28765d"); } finally { URL.revokeObjectURL(url); } };
+      image.onerror = () => { URL.revokeObjectURL(url); resolve("#28765d"); };
+      image.src = url;
+    });
   }
   document.querySelector("#wallpaperFile").addEventListener("change", async (event) => {
     const file = event.target.files?.[0]; if (!file) return;
     if (!file.type.startsWith("image/")) { event.target.value = ""; return; }
-    try { const db = await wallpaperDb; await new Promise((resolve, reject) => { const tx = db.transaction("images", "readwrite"); tx.objectStore("images").put({ userKey: wallpaperKey(), name: file.name, blob: file }); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); }); if (wallpaperUrl) URL.revokeObjectURL(wallpaperUrl); wallpaperUrl = URL.createObjectURL(file); document.querySelector("#wallpaperSelect").value = "custom-upload"; previewFromControls(); }
+    try { wallpaperAccent = await getWallpaperAccent(file); const db = await wallpaperDb; await new Promise((resolve, reject) => { const tx = db.transaction("images", "readwrite"); tx.objectStore("images").put({ userKey: wallpaperKey(), name: file.name, blob: file, accent: wallpaperAccent }); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); }); if (wallpaperUrl) URL.revokeObjectURL(wallpaperUrl); wallpaperUrl = URL.createObjectURL(file); document.querySelector("#wallpaperSelect").value = "custom-upload"; previewFromControls(); }
     catch { alert("無法在這個瀏覽器儲存圖片；請確認裝置空間後重試。"); }
   });
   loadWallpaper();
@@ -133,7 +142,7 @@
   document.querySelector("#wallpaperSelect").addEventListener("change", previewFromControls);
   document.querySelector("#wallpaperFade").addEventListener("input", previewFromControls);
   document.querySelector("#removeWallpaper").addEventListener("click", async () => {
-    try { const db = await wallpaperDb; await new Promise((resolve, reject) => { const tx = db.transaction("images", "readwrite"); tx.objectStore("images").delete(wallpaperKey()); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); }); if (wallpaperUrl) URL.revokeObjectURL(wallpaperUrl); wallpaperUrl = ""; document.querySelector("#wallpaperFile").value = ""; document.querySelector("#wallpaperSelect").value = "plain"; previewFromControls(); }
+    try { const db = await wallpaperDb; await new Promise((resolve, reject) => { const tx = db.transaction("images", "readwrite"); tx.objectStore("images").delete(wallpaperKey()); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); }); if (wallpaperUrl) URL.revokeObjectURL(wallpaperUrl); wallpaperUrl = ""; wallpaperAccent = ""; document.querySelector("#wallpaperFile").value = ""; document.querySelector("#wallpaperSelect").value = "plain"; previewFromControls(); }
     catch { alert("移除桌布失敗，請重試。"); }
   });
   document.querySelector("#appearanceSave").addEventListener("click", () => {
