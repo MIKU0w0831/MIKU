@@ -95,12 +95,17 @@
     const includeEvents = document.querySelector("#shareEvents")?.checked;
     if (!counselorId) { status.textContent = "請選擇已授權的輔導室帳號"; return; }
     if (!includeHealth && !includeEvents) { status.textContent = "請至少選擇一種資料"; return; }
+    const counselorName = document.querySelector("#counselorSelect option:checked")?.textContent || "已選輔導室帳號";
+    const selected = [includeHealth && "健康記錄（日期、狀態、備註）", includeEvents && "睡眠聲音事件摘要"].filter(Boolean).join("、");
+    const days = Number(document.querySelector("#shareDays").value);
+    const label = document.querySelector("#shareLabel").value.trim();
+    if (!window.confirm(`請確認分享內容：\n\n對象：${counselorName}\n資料：${selected}\n期間：最近 ${days} 天\n稱呼／代碼：${label || "未提供"}\n\n分享碼限該帳號使用一次，5 分鐘後失效。確定產生 QR Code 嗎？`)) return;
     try {
       status.textContent = "正在建立限時分享…";
       const share = await callApi("/api/create-share", {
         counselorId, includeHealth, includeEvents,
-        days: Number(document.querySelector("#shareDays").value),
-        shareLabel: document.querySelector("#shareLabel").value.trim(),
+        days,
+        shareLabel: label,
       });
       await loadQrLibrary();
       const link = new URL(location.pathname, location.origin);

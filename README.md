@@ -68,9 +68,11 @@ C1001 以 UART 接 ESP32；ESP32 韌體需使用 DFRobot_HumanDetection 函式�
 
 每筆 JSON Notify 會作為一筆摘要寫入 `radar_sleep_summaries`。請在 Supabase SQL Editor 執行 `supabase/add-radar-summaries.sql`，以新增個人資料隔離的資料表和 RLS 政策。app 不保存心率，也不接收雷達原始訊號。C1001 文件列出的量測功能是感測器輸出，不代表醫療診斷。
 
+已連線的 ESP32 狀態會顯示於摘要卡；趨勢圖顯示近 7 天平均睡眠分數與呼吸速率。建立 QR 分享前，app 會再次顯示分享對象、資料種類與期限供使用者確認。
+
 ## 個人桌布與音樂
 
-外觀設定可從手機選擇圖片作桌布，也可從手機選擇音樂檔播放。圖片和音樂只存在該瀏覽器的 IndexedDB，不會上傳 Supabase；清除瀏覽器網站資料會一併移除。
+外觀設定可選擇預設桌布或從手機上傳圖片，並調整圖片柔化程度以保持文字清楚。圖片只存在該瀏覽器的 IndexedDB，不會上傳 Supabase；清除瀏覽器網站資料會一併移除。
 
 ## Android 使用限制
 
