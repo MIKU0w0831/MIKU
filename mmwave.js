@@ -1,5 +1,6 @@
 (() => {
   const RADARCHAR = "6b8d0004-8453-4f4b-a6b7-9eaf28a1d4a1";
+  let connected = false;
   const card = document.createElement("section");
   card.className = "card";
   card.id = "radarCard";
@@ -13,13 +14,23 @@
     if (!session?.access_token || !cfg?.url) return;
     try {
       const response = await fetch(`${cfg.url}/rest/v1/radar_sleep_summaries?select=id,device_id,sleep_state,respiration_rate,movement_state,movement_range,sleep_quality_score,out_of_bed_minutes,out_of_bed_count,turnover_count,happened_at&order=happened_at.desc&limit=500`, { headers: { apikey: cfg.key, Authorization: `Bearer ${session.access_token}` } });
-      if (!response.ok) throw Error("請確認已執行雷達資料表 SQL");
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        if (response.status === 401 || response.status === 403) throw Error("登入狀態或資料表權限有問題");
+        if (response.status === 404 || error.code === "PGRST205") throw Error("找不到雷達資料表；請在 Supabase 執行 add-radar-summaries.sql");
+        throw Error(error.message || "讀取雷達摘要失敗");
+      }
       const rows = await response.json();
       const list = document.querySelector("#radarList");
       renderTrend(rows);
+      const today = new Date().toLocaleDateString("sv-SE");
+      const todayRows = rows.filter((r) => new Date(r.happened_at).toLocaleDateString("sv-SE") === today);
+      const latest = rows[0]?.happened_at ? new Date(rows[0].happened_at).toLocaleTimeString() : "尚未收到";
+      const connectionText = connected ? "已連線" : "未連線";
+      document.querySelector("#radarDeviceStatus").textContent = `ESP32 ${connectionText} · 今日摘要 ${todayRows.length} 筆 · 最近接收 ${latest}`;
       list.className = rows.length ? "" : "empty";
       list.innerHTML = rows.length ? rows.slice(0, 10).map((r) => `<div class="row"><div><strong>${new Date(r.happened_at).toLocaleString()}</strong><div class="meta">${r.sleep_state || "睡眠狀態未提供"} · 呼吸 ${r.respiration_rate ?? "—"}/分 · 體動 ${r.movement_state ?? "—"}</div><div class="meta">睡眠分數 ${r.sleep_quality_score ?? "—"} · 離床 ${r.out_of_bed_count ?? "—"} 次 · 翻身 ${r.turnover_count ?? "—"} 次</div></div></div>`).join("") : "尚無雷達摘要";
-    } catch (error) { document.querySelector("#radarStatus").textContent = error.message; }
+    } catch (error) { document.querySelector("#radarDeviceStatus").textContent = `資料狀態：${error.message}`; document.querySelector("#radarStatus").textContent = error.message; }
   }
 
   function renderTrend(rows) {
@@ -60,6 +71,7 @@
   window.addEventListener("sleep-session-ready", load);
   if (session?.access_token) load();
   window.addEventListener("sleep-ble-ready", async (event) => {
+    connected = true;
     document.querySelector("#radarDeviceStatus").textContent = "ESP32 狀態：已連線，等待雷達摘要";
     try {
       const characteristic = await event.detail.service.getCharacteristic(RADARCHAR);
@@ -69,9 +81,11 @@
         catch (error) { document.querySelector("#radarStatus").textContent = `雷達資料格式錯誤：${error.message}`; }
       });
       document.querySelector("#radarStatus").textContent = "已連線雷達摘要通道，等待 ESP32 通知。";
-    } catch { document.querySelector("#radarDeviceStatus").textContent = "ESP32 狀態：已連線 · 尚未收到雷達摘要"; document.querySelector("#radarStatus").textContent = "ESP32 尚未提供雷達摘要資料通道；請更新韌體。"; }
+    } catch { document.querySelector("#radarDeviceStatus").textContent = "ESP32 已連線 · 韌體尚未提供雷達摘要資料"; document.querySelector("#radarStatus").textContent = "ESP32 尚未提供雷達摘要資料通道；請更新韌體。"; }
   });
   window.addEventListener("sleep-device-packet", (event) => {
     document.querySelector("#radarDeviceStatus").textContent = `ESP32 狀態：已連線 · 最後收到聲音事件 ${new Date(event.detail.receivedAt).toLocaleTimeString()}`;
   });
+  window.addEventListener("sleep-device-disconnected", () => { connected = false; load(); });
+  window.addEventListener("sleep-logout", () => { connected = false; document.querySelector("#radarDeviceStatus").textContent = "ESP32 未連線 · 請登入並連接裝置"; });
 })();
